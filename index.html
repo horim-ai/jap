@@ -1,1189 +1,951 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>교실 좌석배치 시뮬레이터</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Lucide Icons (SVG 기반 프리미엄 아이콘) -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght=300;400;500;600;700&display=swap');
-        body {
-            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-        }
-        /* 인쇄 전용 스타일 */
-        @media print {
-            body * {
-                visibility: hidden;
-            }
-            #print-area, #print-area * {
-                visibility: visible;
-            }
-            #print-area {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-            }
-            .no-print {
-                display: none !important;
-            }
-        }
-        /* 드래그 앤 드롭 효과 */
-        .drag-over {
-            border: 3px dashed #4f46e5 !important;
-            background-color: #f5f3ff !important;
-        }
-    </style>
-</head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>일본 여행 계획 시뮬레이터</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Font (Inter) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-    <div class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
-        <!-- 헤더 영역 -->
-        <header class="flex flex-col md:flex-row md:items-center md:justify-between pb-6 mb-8 border-b border-slate-200">
-            <div>
-                <h1 class="text-3xl font-bold text-slate-900 flex flex-wrap items-center gap-2">
-                    <i data-lucide="graduation-cap" class="text-indigo-600 w-8 h-8"></i>
-                    학생 좌석배치 시뮬레이터
-                    <span class="text-xs font-semibold text-indigo-600 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-full no-print">Design by horim</span>
-                </h1>
-                <p class="text-slate-500 mt-1 text-sm sm:text-base">조건 지정부터 스마트 자동 배치, 드래그앤드롭 미세조정까지 완벽한 학급 맞춤형 도구</p>
-            </div>
-            <div class="mt-4 md:mt-0 flex flex-wrap gap-2 no-print">
-                <button onclick="resetAll()" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-100 transition flex items-center gap-2 text-sm font-medium">
-                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i> 초기화
-                </button>
-                <button onclick="window.print()" class="px-4 py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-900 transition flex items-center gap-2 text-sm font-medium shadow-sm">
-                    <i data-lucide="printer" class="w-4 h-4"></i> 인쇄하기
-                </button>
-            </div>
-        </header>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans KR", sans-serif;
+    }
+    /* Chrome, Safari, Edge, Opera 수치 조절 스피너 제거 */
+    input::-webkit-outer-spin-button,
+    input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    /* Firefox 수치 조절 스피너 제거 */
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
 
-        <!-- 메인 대시보드 구조 -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+  <!-- Alpine App Logic (Alpine.js 로드 전에 확실하게 전역 공간에 함수 등록) -->
+  <script>
+    function travelPlanner() {
+      return {
+        // 기본 옵션 데이터 구조
+        cities: [
+          { id: 'tokyo', name: '도쿄 (Tokyo)', desc: '현대적인 빌딩숲과 전통 사찰, 서브컬처의 메카', img: '🏙️', baseCost: 150000 },
+          { id: 'osaka', name: '오사카 (Osaka)', desc: '먹방의 성지, 활기찬 거리와 유니버설 스튜디오', img: '🐙', baseCost: 120000 },
+          { id: 'kyoto', name: '교토 (Kyoto)', desc: '1200년의 역사를 간직한 천년고도, 고즈넉한 풍경', img: '⛩️', baseCost: 130000 },
+          { id: 'fukuoka', name: '후쿠오카 (Fukuoka)', desc: '한국과 가장 가까운 미식 도시, 포장마차(야타이) 감성', img: '🍜', baseCost: 90000 },
+          { id: 'sapporo', name: '삿포로 (Sapporo)', desc: '여름의 라벤더, 겨울의 눈축제와 최고의 해산물', img: '❄️', baseCost: 140000 },
+          { id: 'okinawa', name: '오키나와 (Okinawa)', desc: '동양의 하와이, 청정 해변과 독특한 류큐 문화', img: '🌺', baseCost: 130000 },
+        ],
+        themes: [
+          { id: 'food', name: '미식 탐방', desc: '라멘, 스시, 야키니쿠 등 현지 맛집 중심', icon: '🍲' },
+          { id: 'relax', name: '온천 및 힐링', desc: '료칸 숙박과 자연 경관 감상 위주', icon: '♨️' },
+          { id: 'shopping', name: '쇼핑 & 트렌드', desc: '백화점, 편집숍, 기념품 쇼핑 중심', icon: '🛍️' },
+          { id: 'culture', name: '역사 & 문화', desc: '신사, 절, 성곽 등 유적지 탐방', icon: '🏯' },
+          { id: 'subculture', name: '덕질 & 팝컬처', desc: '애니메이션, 피규어, 게임 성지 순례', icon: '🎮' },
+        ],
+        companions: [
+          { id: 'alone', name: '나홀로 여행', icon: '🙋‍♂️' },
+          { id: 'couple', name: '커플/부부', icon: '👩‍❤️‍👨' },
+          { id: 'friends', name: '친구와 함께', icon: '🧑‍🤝‍🧑' },
+          { id: 'family', name: '가족 여행 (아이/부모님)', icon: '👨‍👩‍👧‍👦' },
+        ],
+        budgetLevels: [
+          { id: 'budget', name: '알뜰 여행 (가성비)', desc: '게스트하우스, 대중교통, 길거리 음식 중심', multipier: 0.7, icon: '🪙' },
+          { id: 'standard', name: '평범한 여행 (표준)', desc: '비즈니스 호텔, 적당한 맛집, 유료 관광지', multipier: 1.0, icon: '💵' },
+          { id: 'luxury', name: '럭셔리 여행 (여유)', desc: '고급 료칸/성급 호텔, 파인다이닝, 프라이빗 투어', multipier: 1.8, icon: '💎' },
+        ],
+
+        // 정적 Fallback 데이터
+        staticItineraries: {
+          tokyo: [
+            { day: 1, title: '도쿄 입국 및 현대 도심 탐방', spots: ['나리타/하네다 공항 도착', '신주쿠 체크인', '도쿄 도청 전망대 (야경)', '오모이데 요코초에서 꼬치구이 저녁 식사'] },
+            { day: 2, title: '문화와 서브컬처 투어', spots: ['센소지 (아사쿠사 전통 사찰)', '아키하바라 덕질 투어', '우에노 공원 산책', '도쿄 스카이트리'] },
+            { day: 3, title: '쇼핑과 트렌디 플레이스', spots: ['메이지 신궁', '하라주쿠 다케시타 거리', '시부야 스크램블 교차로', '시부야 스카이 전망대'] },
+            { day: 4, title: '힐링과 복귀 준비', spots: ['팀랩 플래닛 도쿄 (디지털 아트)', '오다이바 자유의 여신상 & 건담', '공항 이동 및 복귀'] }
+          ],
+          osaka: [
+            { day: 1, title: '오사카 도착 및 화려한 네온사인', spots: ['간사이 공항 도착', '난바/우메다 체크인', '도톤보리 글리코상 인증샷', '신세카이 츠텐카쿠 & 쿠시카츠'] },
+            { day: 2, title: '환상의 세계 하루 종일 즐기기', spots: ['유니버설 스튜디오 재팬 (USJ) 올데이', '도톤보리 강 크루즈 (야간)', '오코노미야키 맛집 탐방'] },
+            { day: 3, title: '역사와 전통 소도시 당일치기', spots: ['오사카 성 천수각', '교토 당일치기 (기요미즈데라, 후시미 이나리)', '우메다 헵파이브 관람차'] },
+            { day: 4, title: '마지막 날 기념품 쇼핑', spots: ['쿠로몬 시장에서 아침식사', '돈키호테 도톤보리점 쇼핑', '공항 이동 및 복귀'] }
+          ],
+          kyoto: [
+            { day: 1, title: '천년고도 첫 만남', spots: ['교토역 도착', '기요미즈데라 (청수사) 관람', '산넨자카 & 니넨자카 보존지구', '기온 거리 게이샤 감상'] },
+            { day: 2, title: '교토의 웅장한 대자연과 사찰', spots: ['아라시야마 대나무숲 (치쿠린)', '텐류지 정원', '금각사 (킨카쿠지)', '폰토초 요코초 저녁 식사'] },
+            { day: 3, title: '붉은 도리이 터널과 근교', spots: ['후시미 이나리 신사 (여우신사)', '우지 말차 체험 투어', '니조 성 목조 궁궐 관람'] },
+            { day: 4, title: '차분한 마무리 여행', spots: ['은각사 (긴카쿠지)', '철학의 길 산책', '교토역 타워 야경 감상 후 복귀'] }
+          ],
+          fukuoka: [
+            { day: 1, title: '공항에서 시내로 초고속 이동', spots: ['후쿠오카 공항 도착 (공항-시내 15분)', '하카타 역 체크인', '캐널시티 하카타 분수쇼', '나카스 강변 야타이 포장마차'] },
+            { day: 2, title: '학문의 신과 온천 소도시 당일치기', spots: ['다자이후 텐만구 사찰', '유후인 료칸 마을 당일치기/일박', '긴린코 호수 안개 감상'] },
+            { day: 3, title: '쇼핑과 여유로운 공원 산책', spots: ['오호리 공원 & 미술관', '텐진 지하상가 쇼핑', '모모치 해변 & 후쿠오카 타워'] },
+            { day: 4, title: '미식과 기념품으로 알차게', spots: ['이치란 라멘 본점 방문', '돈키호테 쇼핑', '공항으로 이동 및 복귀'] }
+          ],
+          sapporo: [
+            { day: 1, title: '눈과 맥주의 도시 도착', spots: ['신치토세 공항 도착', '스스키노 거리 체크인', '삿포로 맥주 박물관 (시음)', '징기스칸 양고기 저녁식사'] },
+            { day: 2, title: '아름다운 오타루 운하 당일치기', spots: ['오타루 이동 (기차)', '오타루 오르골당 & 유리공방', '오타루 운하 가스등 야경', '삿포로 라멘 요코초 야식'] },
+            { day: 3, title: '웅장한 홋카이도 자연 만끽', spots: ['시로이 코이비토 파크', '모이와야마 전망대 케이블카 (야경)', '스프카레 명가 방문'] },
+            { day: 4, title: '해산물 시장 아침과 아웃', spots: ['니조 시장 카이센동 아침식사', '오도리 공원 산책', '공항 이동 및 귀국'] }
+          ],
+          okinawa: [
+            { day: 1, title: '에메랄드빛 바다와의 조우', spots: ['나하 공항 도착 및 렌터카 인수', '국제거리 쇼핑 및 저녁', '오키나와 스테이크 맛집 탐방'] },
+            { day: 2, title: '북부 하이라이트 투어', spots: ['츄라우미 수족관 (고래상어)', '코우리 대교 드라이브', '만좌모 기암괴석 절벽'] },
+            { day: 3, title: '이국적인 미국풍 빌리지와 스노클링', spots: ['푸른동굴 스노클링 체험', '아메리칸 빌리지 야경 & 쇼핑', '오키나와 타코라이스 저녁식사'] },
+            { day: 4, title: '류큐 전통 역사 문화 투어', spots: ['슈리성 공원 산책', '우미카지 테라스 카페거리', '공항 귀국'] }
+          ]
+        },
+
+        // 기본 상태값들
+        selectedCity: 'tokyo',
+        duration: 4,
+        selectedTheme: 'food',
+        selectedCompanion: 'alone',
+        selectedBudget: 'standard',
+
+        // 세부 가계부 수치 데이터
+        flightCost: 350000,
+        hotelCostPerNight: 100000,
+        foodCostPerDay: 50000,
+        activityCost: 150000,
+        shoppingCost: 100000,
+        transportCost: 50000,
+
+        // AI 생성 데이터 및 가동상태
+        aiGeneratedItinerary: null,
+        isLoadingAI: false,
+        aiError: null,
+
+        // 체크리스트
+        checklist: [
+          { id: 1, text: '여권 (유효기간 6개월 이상 권장)', checked: true, category: '필수' },
+          { id: 2, text: '비짓재팬웹(Visit Japan Web) 사전 등록', checked: false, category: '필수' },
+          { id: 3, text: '돼지코 변환 플러그 (110V 전용)', checked: false, category: '전자기기' },
+          { id: 4, text: 'eSIM 또는 포켓 와이파이 예약', checked: false, category: '네트워크' },
+          { id: 5, text: '교통카드(스이카/파스모/이코카 등) 또는 패스 구매', checked: false, category: '교통' },
+          { id: 6, text: '일본 엔화 환전 (현금만 가능한 소도시/노포 대비)', checked: false, category: '재정' },
+          { id: 7, text: '해외 결제 가능 신용카드 (트래블로그, 트래블월렛 등)', checked: false, category: '재정' },
+          { id: 8, text: '보조배터리 및 충전 케이블', checked: false, category: '전자기기' },
+        ],
+        newCheckItem: '',
+
+        // 탭 상태 및 임시 기록
+        infoTab: 'traffic',
+        customNotes: '',
+
+        // 라이프사이클 메서드 (초기값 연산)
+        init() {
+          this.updateBudgetValues();
+        },
+
+        // 선택값(도시, 예산, 테마)에 맞춰 최적 수치를 역계산하는 핵심 알고리즘
+        updateBudgetValues() {
+          const cityObj = this.cities.find(c => c.id === this.selectedCity);
+          const budgetObj = this.budgetLevels.find(b => b.id === this.selectedBudget);
+          
+          if (cityObj && budgetObj) {
+            const multiplier = budgetObj.multipier;
+
+            // 항공료 기본 세팅
+            let baseFlight = 300000;
+            if (this.selectedCity === 'sapporo' || this.selectedCity === 'okinawa') baseFlight = 420000;
+            if (this.selectedCity === 'fukuoka') baseFlight = 220000;
+            this.flightCost = Math.round(baseFlight * multiplier);
+
+            // 숙소비 세팅
+            const baseHotel = cityObj.baseCost;
+            this.hotelCostPerNight = Math.round(baseHotel * multiplier);
+
+            // 식비 세팅 (미식 선택시 보정)
+            let baseFood = 50000;
+            if (this.selectedTheme === 'food') baseFood = 75000;
+            this.foodCostPerDay = Math.round(baseFood * multiplier);
+
+            // 액티비티 비용 세팅
+            let baseActivity = 100000;
+            if (this.selectedTheme === 'relax') baseActivity = 200000;
+            if (this.selectedTheme === 'culture') baseActivity = 80000;
+            this.activityCost = Math.round(baseActivity * multiplier);
+
+            // 쇼핑 비용 세팅
+            let baseShopping = 100000;
+            if (this.selectedTheme === 'shopping' || this.selectedTheme === 'subculture') baseShopping = 250000;
+            this.shoppingCost = Math.round(baseShopping * multiplier);
+
+            // 교통비 세팅
+            let baseTransport = 40000;
+            if (this.selectedCity === 'okinawa' || this.selectedCity === 'sapporo') baseTransport = 80000;
+            this.transportCost = Math.round(baseTransport * multiplier);
+          }
+
+          // 새로운 조건으로 갱신 시 AI 가이드 재요청을 유도하기 위해 이전 생성본 리셋
+          this.aiGeneratedItinerary = null;
+          this.aiError = null;
+        },
+
+        // 총합 연산 게터
+        totalCost() {
+          return this.flightCost + 
+                 (this.hotelCostPerNight * (this.duration - 1)) + 
+                 (this.foodCostPerDay * this.duration) + 
+                 this.activityCost + 
+                 this.shoppingCost + 
+                 this.transportCost;
+        },
+
+        // 가계부 표준 리셋
+        resetBudget() {
+          this.selectedBudget = 'standard';
+          this.updateBudgetValues();
+        },
+
+        // 체크리스트 관리 함수
+        toggleCheck(id) {
+          this.checklist = this.checklist.map(item => item.id === id ? { ...item, checked: !item.checked } : item);
+        },
+        removeCheckItem(id) {
+          this.checklist = this.checklist.filter(item => item.id !== id);
+        },
+        addCheckItem() {
+          const text = this.newCheckItem.trim();
+          if (!text) return;
+          this.checklist.push({
+            id: Date.now(),
+            text: text,
+            checked: false,
+            category: '내 준비물'
+          });
+          this.newCheckItem = '';
+        },
+
+        // Gemini API 호출 및 가계부 데이터 연동
+        async generateAIItinerary() {
+          this.isLoadingAI = true;
+          this.aiError = null;
+
+          const apiKey = ""; // Canvas 환경에서 자동 주입
+          const cityObj = this.cities.find(c => c.id === this.selectedCity);
+          const themeObj = this.themes.find(t => t.id === this.selectedTheme);
+          const budgetObj = this.budgetLevels.find(b => b.id === this.selectedBudget);
+          const companionObj = this.companions.find(co => co.id === this.selectedCompanion);
+
+          const systemPrompt = `당신은 대한민국 최고의 일본 전문 여행 가이드입니다. 사용자의 다양한 요구 조건에 맞게 완벽한 맞춤형 하루 단위 일정을 작성해야 합니다.`;
+          const userQuery = `
+            대상 도시: ${cityObj.name}
+            여행 기간: ${this.duration}일
+            여행 테마: ${themeObj.name} (${themeObj.desc})
+            동행자 유형: ${companionObj.name}
+            예산 등급: ${budgetObj.name} (${budgetObj.desc})
+
+            위 조건에 맞추어 실제 이용 가능한 현실적이고 최적화된 동선의 일차별 일정을 JSON 형식으로 출력해 주세요.
+            사용자가 한눈에 파악할 수 있도록 각 일정마다 꿀팁과 추천 식사 메뉴도 포함해 주세요.
+            반드시 아래 구조의 완전한 JSON 형식으로만 반환하세요. 앞뒤에 불필요한 마크다운 기호(\`\`\`json 등)나 텍스트를 붙이지 말고 순수한 JSON 텍스트만 출력하세요:
             
-            <!-- 왼쪽 제어패널 (4열) -->
-            <div class="lg:col-span-4 space-y-6 no-print">
-                
-                <!-- 1. 교실 구조 설정 -->
-                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-                    <h2 class="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
-                        <i data-lucide="layout" class="text-indigo-500 w-5 h-5"></i>
-                        1. 교실 크기 및 배치 설정
-                    </h2>
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">세로 줄 (행/Row)</label>
-                            <input type="number" id="input-rows" min="1" max="10" value="5" onchange="updateGridDimensions()" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 font-semibold text-center">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">가로 칸 (열/Col)</label>
-                            <input type="number" id="input-cols" min="1" max="12" value="6" onchange="updateGridDimensions()" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-800 font-semibold text-center">
-                        </div>
-                    </div>
-                    
-                    <div class="mt-4">
-                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">통로(복도) 위치 설정</label>
-                        <p class="text-xs text-slate-400 mb-2">통로가 위치할 가로 열을 선택하세요 (예: 2분단 배치 시 2열 뒤 분리)</p>
-                        <div id="aisle-checkboxes" class="flex flex-wrap gap-2">
-                            <!-- JS를 통해 가로 열 수만큼 체크박스가 동적으로 생성됩니다 -->
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2. 학생 명단 관리 -->
-                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-                    <div class="flex justify-between items-center mb-4">
-                        <h2 class="text-lg font-semibold text-slate-900 flex items-center gap-2">
-                            <i data-lucide="users" class="text-indigo-500 w-5 h-5"></i>
-                            2. 학생 관리
-                        </h2>
-                        <span id="student-count" class="text-xs font-bold px-2 py-1 bg-indigo-50 text-indigo-700 rounded-full">총 0명</span>
-                    </div>
-
-                    <!-- 학생 등록 폼 -->
-                    <div class="space-y-3 mb-4">
-                        <div>
-                            <textarea id="bulk-names" rows="3" placeholder="예: 홍길동, 김철수, 이영희&#10;(쉼표, 공백, 줄바꿈으로 여러 명 한 번에 입력 가능)" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm placeholder-slate-400"></textarea>
-                        </div>
-                        <div class="flex gap-2">
-                            <button onclick="addBulkStudents()" class="flex-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 py-2 rounded-lg font-medium text-sm transition flex items-center justify-center gap-1">
-                                <i data-lucide="plus" class="w-4 h-4"></i> 명단 추가
-                            </button>
-                            <button onclick="clearStudents()" class="border border-red-200 hover:bg-red-50 text-red-600 px-3 py-2 rounded-lg text-sm transition" title="전체 삭제">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 등록된 학생 배지 목록 -->
-                    <div class="border border-slate-100 rounded-lg p-3 bg-slate-50 max-h-48 overflow-y-auto">
-                        <p class="text-xs text-slate-400 mb-2" id="empty-list-msg">추가된 학생이 없습니다.</p>
-                        <div id="student-badge-container" class="flex flex-wrap gap-1.5">
-                            <!-- 등록된 학생 배지가 들어가는 영역 -->
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 3. 좌석배치 조건 설정 (가장 중요) -->
-                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
-                    <h2 class="text-lg font-semibold text-slate-900 flex items-center gap-2">
-                        <i data-lucide="sliders" class="text-indigo-500 w-5 h-5"></i>
-                        3. 제약 조건 설정
-                    </h2>
-
-                    <!-- 조건 선택 탭/토글 -->
-                    <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-lg text-xs font-semibold">
-                        <button id="tab-together" onclick="switchConstraintTab('together')" class="py-1.5 rounded-md text-center transition bg-white text-indigo-600 shadow-sm">단짝 지정 (선호)</button>
-                        <button id="tab-apart" onclick="switchConstraintTab('apart')" class="py-1.5 rounded-md text-center transition text-slate-500 hover:text-slate-800">지정 분리 (기피)</button>
-                    </div>
-
-                    <!-- 단짝 지정 폼 -->
-                    <div id="together-form-container" class="space-y-3">
-                        <p class="text-xs text-slate-500">지정한 두 학생을 서로 이웃한 좌석(좌우)에 배치하도록 시도합니다.</p>
-                        <div class="flex gap-2 items-center">
-                            <select id="select-together-1" class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white">
-                                <option value="">학생 1 선택</option>
-                            </select>
-                            <span class="text-slate-400 text-xs">🤝</span>
-                            <select id="select-together-2" class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white">
-                                <option value="">학생 2 선택</option>
-                            </select>
-                            <button onclick="addConstraint('together')" class="p-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition">
-                                <i data-lucide="plus" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 지정 분리 폼 (기본 히든) -->
-                    <div id="apart-form-container" class="space-y-3 hidden">
-                        <p class="text-xs text-slate-500">지정한 두 학생이 상하좌우 및 대각선으로 달라붙지 않게 분리합니다.</p>
-                        <div class="flex gap-2 items-center">
-                            <select id="select-apart-1" class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white">
-                                <option value="">학생 1 선택</option>
-                            </select>
-                            <span class="text-slate-400 text-xs">⚡</span>
-                            <select id="select-apart-2" class="flex-1 px-2 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white">
-                                <option value="">학생 2 선택</option>
-                            </select>
-                            <button onclick="addConstraint('apart')" class="p-1.5 bg-rose-600 text-white rounded-lg hover:bg-rose-700 transition">
-                                <i data-lucide="plus" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 등록된 조건 리스트 -->
-                    <div class="border border-slate-100 rounded-lg p-3 bg-slate-50">
-                        <h4 class="text-xs font-bold text-slate-500 mb-2">적용 중인 조건 목록</h4>
-                        <div id="constraint-list-container" class="space-y-1.5 max-h-32 overflow-y-auto">
-                            <!-- 조건 목록이 동적으로 들어옵니다 -->
-                            <p class="text-xs text-slate-400 italic" id="empty-constraint-msg">설정된 특수 조건이 없습니다.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 4. 지정석(고정석) 안내 -->
-                <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-2xl">
-                    <h3 class="text-sm font-semibold text-indigo-900 flex items-center gap-1.5 mb-1.5">
-                        <i data-lucide="pin" class="w-4 h-4 text-indigo-600"></i>
-                        지정석 지정 꿀팁!
-                    </h3>
-                    <p class="text-xs text-indigo-700 leading-relaxed">
-                        우측 교실 배치도에서 빈 자리를 누르거나, 이미 채워진 좌석의 <strong>'핀(Pin)'</strong> 아이콘을 켜면 해당 자리에 학생을 완벽하게 고정시킬 수 있습니다.
-                    </p>
-                </div>
-
-            </div>
-
-            <!-- 오른쪽 교실 배치 보드 (8열) -->
-            <div class="lg:col-span-8 flex flex-col space-y-6">
-                
-                <!-- 상단 조작 버튼 & 칠판 표시 -->
-                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center">
-                    
-                    <!-- 시뮬레이션 제어 바 -->
-                    <div class="w-full flex flex-col sm:flex-row justify-between items-center gap-4 mb-6 no-print">
-                        <div class="flex items-center gap-2">
-                            <span class="text-sm font-semibold text-slate-500">배치 규칙:</span>
-                            <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-100 text-xs font-medium">
-                                <button id="btn-mode-random" onclick="setSimMode('random')" class="px-3 py-1.5 rounded-md bg-white text-slate-800 shadow-sm font-bold">전체 무작위</button>
-                                <button id="btn-mode-keep" onclick="setSimMode('keep')" class="px-3 py-1.5 rounded-md text-slate-500 hover:text-slate-800">이전 좌석 최대한 유지</button>
-                            </div>
-                        </div>
-                        <button onclick="runSimulation()" class="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition duration-200 flex items-center justify-center gap-2 shadow-lg shadow-indigo-100 hover:shadow-indigo-200">
-                            <i data-lucide="shuffle" class="w-5 h-5"></i>
-                            좌석 자동 배치 실행
-                        </button>
-                    </div>
-
-                    <!-- 칠판 영역 (디자인 요소) -->
-                    <div class="w-full max-w-xl bg-slate-800 text-white text-center py-2.5 rounded-lg font-bold tracking-widest relative shadow-inner mb-8">
-                        <div class="absolute left-1/2 -translate-x-1/2 -bottom-2 w-32 h-1 bg-amber-200/50 rounded"></div>
-                        <span class="text-xs tracking-normal font-medium text-slate-400 mr-2">BOARD</span> [ 앞 무대 / 칠판 위치 ]
-                    </div>
-
-                    <!-- 좌석 배치 보드 메인 -->
-                    <div id="print-area" class="w-full overflow-x-auto flex justify-center py-4">
-                        <div id="seating-grid" class="grid gap-3 min-w-[600px] w-full max-w-4xl">
-                            <!-- 교실 좌석들이 동적으로 여기에 그려집니다. -->
-                        </div>
-                    </div>
-
-                    <!-- 하단 범례 안내 -->
-                    <div class="w-full mt-6 flex flex-wrap gap-4 justify-center text-xs text-slate-400 pt-6 border-t border-slate-100 no-print">
-                        <span class="flex items-center gap-1"><span class="w-3 h-3 bg-indigo-50 border border-indigo-200 rounded"></span> 빈 좌석</span>
-                        <span class="flex items-center gap-1"><span class="w-3 h-3 bg-white border border-slate-200 shadow-sm rounded"></span> 배정된 학생</span>
-                        <span class="flex items-center gap-1"><span class="w-3 h-3 bg-amber-50 border border-amber-300 rounded"></span> 고정석 (지정석)</span>
-                        <span class="flex items-center gap-1"><i data-lucide="move" class="w-3 h-3 text-slate-400"></i> 드래그앤드롭으로 수동 스왑 가능</span>
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-        <!-- 푸터 영역 (제작자 표시) -->
-        <footer class="mt-16 py-8 border-t border-slate-200 text-center text-xs text-slate-400 no-print">
-            <p class="flex items-center justify-center gap-1.5">
-                <span>교실 좌석배치 시뮬레이터</span>
-                <span class="text-slate-300">|</span>
-                <span class="font-semibold text-slate-500 flex items-center gap-1 hover:text-indigo-600 transition cursor-default">
-                    <i data-lucide="palette" class="w-3.5 h-3.5"></i> Design by horim
-                </span>
-            </p>
-        </footer>
-    </div>
-
-    <!-- 알림 및 메시지 커스텀 모달 (브라우저 Alert 우회) -->
-    <div id="custom-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 hidden no-print">
-        <div class="bg-white p-6 rounded-2xl max-w-md w-full shadow-2xl mx-4 transform transition-all scale-95 duration-200">
-            <div class="flex items-center gap-3 mb-4">
-                <div id="modal-icon-container" class="p-2 rounded-full">
-                    <i id="modal-icon" class="w-6 h-6"></i>
-                </div>
-                <h3 id="modal-title" class="text-lg font-bold text-slate-900">알림</h3>
-            </div>
-            <p id="modal-message" class="text-sm text-slate-600 leading-relaxed mb-6">여기에 메시지가 입력됩니다.</p>
-            <div class="flex justify-end gap-2">
-                <button onclick="closeModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-sm font-semibold transition">닫기</button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        // --- 앱 상태 관리 변수들 ---
-        let students = []; // { id, name, isFixed, fixedRow, fixedCol }
-        let constraints = []; // { type: 'together'|'apart', p1: name, p2: name }
-        let gridRows = 5;
-        let gridCols = 6;
-        let aisles = new Set([2]); // 기본값: 2번째 열 뒤에 통로 (2-2-2 배치 유도)
-        let simMode = 'random'; // 'random' | 'keep'
-        let currentDragStudentId = null;
-
-        // --- 초기화 시 작동 ---
-        window.onload = function() {
-            // 예시 데이터 로드
-            const sampleNames = ["김강인", "이도현", "박신혜", "최우식", "한소희", "장기용", "정해인", "송강", "고윤정", "안효섭", "김지지원", "황민현", "배수지", "남주혁", "임윤아", "박보검", "김세정", "로운", "조이현", "이재욱", "카리나", "윈터", "차은우", "장원영", "설윤"];
-            students = sampleNames.map((name, i) => ({
-                id: 'student_' + Date.now() + '_' + i,
-                name: name.trim(),
-                isFixed: false,
-                fixedRow: null,
-                fixedCol: null,
-                currentRow: null,
-                currentCol: null
-            }));
-
-            // 기본 통로 설정
-            aisles.add(2);
-            aisles.add(4);
-
-            updateGridDimensions();
-            renderStudentsUI();
-            renderAisleSelector();
-            lucide.createIcons();
-        };
-
-        // --- 모달 관리 기능 ---
-        function showModal(title, msg, type = 'info') {
-            const modal = document.getElementById('custom-modal');
-            const mTitle = document.getElementById('modal-title');
-            const mMsg = document.getElementById('modal-message');
-            const mIcon = document.getElementById('modal-icon');
-            const mIconBg = document.getElementById('modal-icon-container');
-
-            mTitle.textContent = title;
-            mMsg.innerHTML = msg;
-
-            if (type === 'error') {
-                mIconBg.className = "p-2 rounded-full bg-red-100 text-red-600";
-                mIcon.setAttribute('data-lucide', 'alert-circle');
-            } else if (type === 'success') {
-                mIconBg.className = "p-2 rounded-full bg-green-100 text-green-600";
-                mIcon.setAttribute('data-lucide', 'check-circle-2');
-            } else {
-                mIconBg.className = "p-2 rounded-full bg-blue-100 text-blue-600";
-                mIcon.setAttribute('data-lucide', 'info');
-            }
-            lucide.createIcons();
-            
-            modal.classList.remove('hidden');
-        }
-
-        // --- 모달 닫기 ---
-        function closeModal() {
-            document.getElementById('custom-modal').classList.add('hidden');
-        }
-
-        // --- UI 데이터 렌더러 ---
-
-        // 학생 관리 패널 렌더링
-        function renderStudentsUI() {
-            const container = document.getElementById('student-badge-container');
-            const countBadge = document.getElementById('student-count');
-            const emptyMsg = document.getElementById('empty-list-msg');
-            
-            container.innerHTML = '';
-            countBadge.textContent = `총 ${students.length}명`;
-
-            if (students.length === 0) {
-                emptyMsg.classList.remove('hidden');
-            } else {
-                emptyMsg.classList.add('hidden');
-                
-                students.forEach(student => {
-                    const badge = document.createElement('div');
-                    badge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
-                        student.isFixed 
-                        ? 'bg-amber-50 text-amber-700 border-amber-200' 
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-                    }`;
-                    
-                    // 텍스트 노드
-                    const textSpan = document.createElement('span');
-                    textSpan.textContent = student.name;
-                    badge.appendChild(textSpan);
-
-                    // 고정 상태 표시 아이콘
-                    if (student.isFixed) {
-                        const pinIcon = document.createElement('i');
-                        pinIcon.setAttribute('data-lucide', 'pin');
-                        pinIcon.className = "w-3 h-3 text-amber-600";
-                        badge.appendChild(pinIcon);
-                    }
-
-                    // 삭제 버튼
-                    const delBtn = document.createElement('button');
-                    delBtn.className = "text-slate-400 hover:text-red-500 transition ml-1";
-                    delBtn.onclick = (e) => {
-                        e.stopPropagation();
-                        removeStudent(student.id);
-                    };
-                    const closeIcon = document.createElement('i');
-                    closeIcon.setAttribute('data-lucide', 'x');
-                    closeIcon.className = "w-3 h-3";
-                    delBtn.appendChild(closeIcon);
-                    badge.appendChild(delBtn);
-
-                    container.appendChild(badge);
-                });
-            }
-            updateSelectOptions();
-            lucide.createIcons();
-        }
-
-        // 통로 설정 체크박스 렌더링
-        function renderAisleSelector() {
-            const container = document.getElementById('aisle-checkboxes');
-            container.innerHTML = '';
-            
-            // 마지막 열 바로 뒷자리 통로는 필요 없으므로 gridCols - 1 까지만 허용
-            for (let c = 1; c < gridCols; c++) {
-                const label = document.createElement('label');
-                label.className = `flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border cursor-pointer select-none transition ${
-                    aisles.has(c) 
-                    ? 'bg-indigo-50 border-indigo-200 text-indigo-700' 
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`;
-                
-                const cb = document.createElement('input');
-                cb.type = 'checkbox';
-                cb.checked = aisles.has(c);
-                cb.className = "hidden";
-                cb.onchange = () => toggleAisle(c);
-                
-                label.appendChild(cb);
-                label.appendChild(document.createTextNode(`${c}열 우측`));
-                container.appendChild(label);
-            }
-        }
-
-        // 제약 조건 설정 콤보박스 아이템 동기화
-        function updateSelectOptions() {
-            const sels = ['together-1', 'together-2', 'apart-1', 'apart-2'].map(id => document.getElementById(`select-${id}`));
-            
-            sels.forEach(sel => {
-                const prevVal = sel.value;
-                sel.innerHTML = `<option value="">학생 선택</option>`;
-                students.forEach(s => {
-                    const opt = document.createElement('option');
-                    opt.value = s.name;
-                    opt.textContent = s.name;
-                    sel.appendChild(opt);
-                });
-                sel.value = prevVal; // 이전 선택값 유지 시도
-            });
-        }
-
-        // 적용중 제약조건 리스트 렌더링
-        function renderConstraintsUI() {
-            const container = document.getElementById('constraint-list-container');
-            const emptyMsg = document.getElementById('empty-constraint-msg');
-            container.innerHTML = '';
-
-            if (constraints.length === 0) {
-                emptyMsg.classList.remove('hidden');
-            } else {
-                emptyMsg.classList.add('hidden');
-                constraints.forEach((cons, idx) => {
-                    const div = document.createElement('div');
-                    const isTogether = cons.type === 'together';
-                    
-                    div.className = `flex justify-between items-center px-3 py-1.5 rounded-lg text-xs font-medium border ${
-                        isTogether 
-                        ? 'bg-indigo-50/50 border-indigo-100 text-indigo-800' 
-                        : 'bg-rose-50/50 border-rose-100 text-rose-800'
-                    }`;
-
-                    const info = document.createElement('span');
-                    info.className = "flex items-center gap-1";
-                    info.innerHTML = isTogether 
-                        ? `<i data-lucide="handshake" class="w-3.5 h-3.5 text-indigo-500"></i> ${cons.p1} & ${cons.p2} (단짝)`
-                        : `<i data-lucide="heart-off" class="w-3.5 h-3.5 text-rose-500"></i> ${cons.p1} & ${cons.p2} (분리)`;
-                    
-                    const delBtn = document.createElement('button');
-                    delBtn.className = "hover:text-red-500 transition ml-2";
-                    delBtn.onclick = () => removeConstraint(idx);
-                    const delIcon = document.createElement('i');
-                    delIcon.setAttribute('data-lucide', 'trash-2');
-                    delIcon.className = "w-3.5 h-3.5";
-                    delBtn.appendChild(delIcon);
-
-                    div.appendChild(info);
-                    div.appendChild(delBtn);
-                    container.appendChild(div);
-                });
-            }
-            lucide.createIcons();
-        }
-
-        // --- 교실 좌석 메인 그리드 그리기 ---
-        function renderSeatingGrid() {
-            const gridContainer = document.getElementById('seating-grid');
-            gridContainer.innerHTML = '';
-
-            // 가로 열 템플릿 제작 (통로를 감안하여 그리드 열 구조 동적 설정)
-            let gridTemplateColumns = "";
-            for (let c = 0; c < gridCols; c++) {
-                gridTemplateColumns += "1fr ";
-                if (aisles.has(c + 1) && c < gridCols - 1) {
-                    gridTemplateColumns += "24px "; // 복도 너비 지정
+            {
+              "title": "여행 이름",
+              "intro": "조건에 맞춘 여행 개요 및 테마 설명",
+              "itinerary": [
+                {
+                  "day": 1,
+                  "title": "1일차 대표 타이틀",
+                  "spots": ["체크인", "첫 번째 방문지", "추천 맛집/식사", "두 번째 방문지"],
+                  "tip": "1일차에 필요한 알짜 꿀팁 정보"
                 }
+              ],
+              "localTips": ["도시에 유용한 전반적인 팁 1", "팁 2"]
             }
-            gridContainer.style.gridTemplateColumns = gridTemplateColumns.trim();
+          `;
 
-            // 행과 열 탐색하며 그리기
-            for (let r = 0; r < gridRows; r++) {
-                for (let c = 0; c < gridCols; c++) {
-                    const seatStudent = students.find(s => s.currentRow === r && s.currentCol === c);
-                    const isFixed = seatStudent ? seatStudent.isFixed : false;
-
-                    const cell = document.createElement('div');
-                    
-                    if (seatStudent) {
-                        // 학생이 배치된 좌석
-                        cell.className = `relative p-3 h-20 rounded-xl border flex flex-col justify-between transition duration-200 select-none shadow-sm cursor-grab active:cursor-grabbing ${
-                            isFixed 
-                            ? 'bg-amber-50 border-amber-300 ring-2 ring-amber-100' 
-                            : 'bg-white border-slate-200 hover:border-indigo-400 hover:shadow-md'
-                        }`;
-                        
-                        // 드래그 속성 부여
-                        cell.setAttribute('draggable', 'true');
-                        cell.dataset.studentId = seatStudent.id;
-                        cell.dataset.row = r;
-                        cell.dataset.col = c;
-                        
-                        // 이름과 성별
-                        const nameDiv = document.createElement('div');
-                        nameDiv.className = "font-bold text-slate-800 text-base flex items-center justify-between";
-                        nameDiv.textContent = seatStudent.name;
-
-                        // 제어 아이콘 배치 (고정 설정 핀 등)
-                        const controls = document.createElement('div');
-                        controls.className = "flex justify-between items-center mt-auto w-full text-[10px]";
-                        
-                        // 위치 라벨 (예: 1-1, 1-2)
-                        const locSpan = document.createElement('span');
-                        locSpan.className = "text-slate-400 font-mono";
-                        locSpan.textContent = `${r+1}-${c+1}`;
-                        controls.appendChild(locSpan);
-
-                        // 고정/해제 핀 토글 버튼
-                        const pinBtn = document.createElement('button');
-                        pinBtn.className = `p-1 rounded hover:bg-slate-100 transition no-print ${isFixed ? 'text-amber-600 bg-amber-100/50' : 'text-slate-300 hover:text-slate-500'}`;
-                        pinBtn.title = isFixed ? "지정석 고정 해제" : "지정석으로 고정";
-                        pinBtn.onclick = (e) => {
-                            e.stopPropagation();
-                            toggleFixStudent(seatStudent.id);
-                        };
-                        const pinIcon = document.createElement('i');
-                        pinIcon.setAttribute('data-lucide', 'pin');
-                        pinIcon.className = "w-3 h-3";
-                        pinBtn.appendChild(pinIcon);
-                        controls.appendChild(pinBtn);
-
-                        cell.appendChild(nameDiv);
-                        cell.appendChild(controls);
-
-                        // 드래그앤드롭 이벤트 바인딩
-                        cell.addEventListener('dragstart', handleDragStart);
-                        cell.addEventListener('dragover', handleDragOver);
-                        cell.addEventListener('dragleave', handleDragLeave);
-                        cell.addEventListener('drop', handleDrop);
-                        cell.addEventListener('dragend', handleDragEnd);
-
-                    } else {
-                        // 빈 좌석
-                        cell.className = "border border-dashed border-slate-200 bg-indigo-50/20 rounded-xl h-20 flex flex-col justify-center items-center cursor-pointer hover:bg-indigo-50/50 hover:border-indigo-300 transition duration-150";
-                        cell.dataset.row = r;
-                        cell.dataset.col = c;
-
-                        const emptyText = document.createElement('span');
-                        emptyText.className = "text-slate-300 text-[10px] font-mono mb-1";
-                        emptyText.textContent = `${r+1}-${c+1}`;
-                        
-                        const plusIcon = document.createElement('i');
-                        plusIcon.setAttribute('data-lucide', 'plus');
-                        plusIcon.className = "w-4 h-4 text-slate-300 no-print";
-                        
-                        cell.appendChild(emptyText);
-                        cell.appendChild(plusIcon);
-
-                        // 빈칸 클릭 이벤트 (지정석 직접 지정을 위한 폼 팝업 연계)
-                        cell.onclick = () => openManualAssignModal(r, c);
-
-                        // 빈칸으로 드래그 앤 드롭 지원
-                        cell.addEventListener('dragover', handleDragOver);
-                        cell.addEventListener('dragleave', handleDragLeave);
-                        cell.addEventListener('drop', handleDrop);
-                    }
-
-                    gridContainer.appendChild(cell);
-
-                    // 통로 컬럼 삽입
-                    if (aisles.has(c + 1) && c < gridCols - 1) {
-                        const aisleDiv = document.createElement('div');
-                        aisleDiv.className = "flex items-center justify-center h-20 text-[10px] text-slate-300 font-bold border-l border-r border-dashed border-slate-100 no-print";
-                        aisleDiv.textContent = "";
-                        gridContainer.appendChild(aisleDiv);
-                    }
-                }
+          // 지수 백오프 기반 API 호출 안정장치
+          const fetchWithRetry = async (url, options, retries = 5, delay = 1000) => {
+            try {
+              const response = await fetch(url, options);
+              if (!response.ok) {
+                throw new Error(`HTTP Error Status: ${response.status}`);
+              }
+              return await response.json();
+            } catch (err) {
+              if (retries > 0) {
+                await new Promise(res => setTimeout(res, delay));
+                return fetchWithRetry(url, options, retries - 1, delay * 2);
+              }
+              throw err;
             }
-            lucide.createIcons();
-        }
+          };
 
-        // --- 좌석 배치 설정 제어 핸들러 ---
-
-        // 격자 크기 변경 핸들러
-        function updateGridDimensions() {
-            const rowsInput = document.getElementById('input-rows');
-            const colsInput = document.getElementById('input-cols');
-            
-            gridRows = parseInt(rowsInput.value) || 5;
-            gridCols = parseInt(colsInput.value) || 6;
-
-            // 유효범위 밖으로 벗어난 고정석 및 자리 정보 무효화 방지
-            students.forEach(s => {
-                if (s.currentRow >= gridRows || s.currentCol >= gridCols) {
-                    s.currentRow = null;
-                    s.currentCol = null;
-                }
-                if (s.fixedRow >= gridRows || s.fixedCol >= gridCols) {
-                    s.isFixed = false;
-                    s.fixedRow = null;
-                    s.fixedCol = null;
-                }
-            });
-
-            // 통로 위치 유효성 검사 (컬럼 범위를 초과하면 제거)
-            aisles.forEach(col => {
-                if (col >= gridCols) aisles.delete(col);
-            });
-
-            renderAisleSelector();
-            renderSeatingGrid();
-        }
-
-        // 통로 활성/비활성 처리
-        function toggleAisle(colIndex) {
-            if (aisles.has(colIndex)) {
-                aisles.delete(colIndex);
-            } else {
-                aisles.add(colIndex);
-            }
-            renderAisleSelector();
-            renderSeatingGrid();
-        }
-
-        // 다중 이름 추가 함수
-        function addBulkStudents() {
-            const textInput = document.getElementById('bulk-names');
-            const rawText = textInput.value;
-            if (!rawText.trim()) return;
-
-            // 정규식을 사용해 쉼표, 공백, 줄바꿈 단위로 정렬
-            const names = rawText.split(/[\s,\n\r]+/).filter(n => n.trim().length > 0);
-            
-            let addedCount = 0;
-            names.forEach(name => {
-                // 중복 방지 (기존 명단과 이름 체크)
-                if (!students.some(s => s.name === name)) {
-                    students.push({
-                        id: 'student_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
-                        name: name,
-                        isFixed: false,
-                        fixedRow: null,
-                        fixedCol: null,
-                        currentRow: null,
-                        currentCol: null
-                    });
-                    addedCount++;
-                }
-            });
-
-            textInput.value = '';
-            renderStudentsUI();
-            
-            // 학생 수가 현재 그리드 슬롯보다 커지면 경고 안내
-            if (students.length > gridRows * gridCols) {
-                showModal("교실 슬롯 부족", `학생 수(${students.length}명)가 현재 좌석 칸 수(${gridRows * gridCols}칸)보다 많습니다. 교실 크기를 늘려주세요!`, 'error');
-            } else {
-                // 자동 배치 미리 실천 (UI 리프레시용)
-                intelligentAutoAssign();
-                renderSeatingGrid();
-            }
-        }
-
-        // 특정 학생 제거
-        function removeStudent(studentId) {
-            const student = students.find(s => s.id === studentId);
-            if (!student) return;
-
-            // 연계된 제약조건 삭제
-            constraints = constraints.filter(c => c.p1 !== student.name && c.p2 !== student.name);
-            
-            students = students.filter(s => s.id !== studentId);
-            
-            renderStudentsUI();
-            renderConstraintsUI();
-            intelligentAutoAssign();
-            renderSeatingGrid();
-        }
-
-        // 명단 초기화
-        function clearStudents() {
-            students = [];
-            constraints = [];
-            renderStudentsUI();
-            renderConstraintsUI();
-            renderSeatingGrid();
-        }
-
-        // 전체 설정 초기화
-        function resetAll() {
-            if(confirm("모든 학생 목록, 설정된 조건, 배치 결과를 초기화하시겠습니까?")) {
-                students = [];
-                constraints = [];
-                gridRows = 5;
-                gridCols = 6;
-                aisles = new Set([2, 4]);
-                document.getElementById('input-rows').value = 5;
-                document.getElementById('input-cols').value = 6;
-                
-                renderAisleSelector();
-                renderStudentsUI();
-                renderConstraintsUI();
-                renderSeatingGrid();
-            }
-        }
-
-        // 학생 고정(Pin) 여부 변경
-        function toggleFixStudent(studentId) {
-            const student = students.find(s => s.id === studentId);
-            if (!student) return;
-
-            if (student.isFixed) {
-                student.isFixed = false;
-                student.fixedRow = null;
-                student.fixedCol = null;
-            } else {
-                student.isFixed = true;
-                student.fixedRow = student.currentRow;
-                student.fixedCol = student.currentCol;
-            }
-            renderStudentsUI();
-            renderSeatingGrid();
-        }
-
-        // 수동 지정석 모달 띄우기
-        function openManualAssignModal(row, col) {
-            // 현재 어떤 자리에 배치되지 않고 남은 학생 명단 수집
-            const unplacedStudents = students.filter(s => s.currentRow === null);
-            
-            let optionsHTML = unplacedStudents.map(s => 
-                `<option value="${s.id}">${s.name}</option>`
-            ).join('');
-
-            // 이미 배치되었으나 고정되지 않은 학생 목록도 포함시킴 (선택시 자리이동 가능케)
-            const placedNotFixed = students.filter(s => s.currentRow !== null && !s.isFixed);
-            if(placedNotFixed.length > 0) {
-                optionsHTML += `<optgroup label="배치된 학생 이동">`;
-                optionsHTML += placedNotFixed.map(s => 
-                    `<option value="${s.id}">${s.name} (${s.currentRow + 1}-${s.currentCol + 1}에서 이동)</option>`
-                ).join('');
-                optionsHTML += `</optgroup>`;
-            }
-
-            if (students.length === 0) {
-                showModal("안내", "먼저 '2. 학생 관리'에서 학생 이름을 먼저 등록해주세요.", "info");
-                return;
-            }
-
-            const selectId = `temp-assign-select`;
-            const content = `
-                <div class="space-y-4">
-                    <p class="text-sm text-slate-500"><strong>${row + 1}행 ${col + 1}열</strong> 자리에 지정석(고정석)으로 앉힐 학생을 고르세요.</p>
-                    <select id="${selectId}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        <option value="">(빈 좌석으로 비워둠)</option>
-                        ${optionsHTML}
-                    </select>
-                    <div class="flex justify-end gap-2 pt-2">
-                        <button onclick="closeModal()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold">취소</button>
-                        <button onclick="applyManualAssign(${row}, ${col}, '${selectId}')" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold">지정 및 고정</button>
-                    </div>
-                </div>
-            `;
-            
-            showModal(`${row + 1}행 ${col + 1}열 수동 고정 배치`, content, 'info');
-        }
-
-        // 수동 고정 배치 결정 실행
-        function applyManualAssign(row, col, selectElementId) {
-            const selectEl = document.getElementById(selectElementId);
-            const studentId = selectEl.value;
-
-            // 기존에 해당 자리에 앉아있던 학생 초기화
-            const oldStudent = students.find(s => s.currentRow === row && s.currentCol === col);
-            if (oldStudent) {
-                oldStudent.currentRow = null;
-                oldStudent.currentCol = null;
-                oldStudent.isFixed = false;
-                oldStudent.fixedRow = null;
-                oldStudent.fixedCol = null;
-            }
-
-            if (studentId) {
-                const student = students.find(s => s.id === studentId);
-                if (student) {
-                    // 선택된 학생의 기존 위치 클리어
-                    student.currentRow = row;
-                    student.currentCol = col;
-                    student.isFixed = true;
-                    student.fixedRow = row;
-                    student.fixedCol = col;
-                }
-            }
-
-            closeModal();
-            renderStudentsUI();
-            renderSeatingGrid();
-        }
-
-
-        // --- 제약조건 관리 기능 ---
-        
-        // 제약조건 탭 전환
-        function switchConstraintTab(type) {
-            const btnT = document.getElementById('tab-together');
-            const btnA = document.getElementById('tab-apart');
-            const formT = document.getElementById('together-form-container');
-            const formA = document.getElementById('apart-form-container');
-
-            if (type === 'together') {
-                btnT.className = "py-1.5 rounded-md text-center bg-white text-indigo-600 shadow-sm";
-                btnA.className = "py-1.5 rounded-md text-center text-slate-500 hover:text-slate-800";
-                formT.classList.remove('hidden');
-                formA.classList.add('hidden');
-            } else {
-                btnT.className = "py-1.5 rounded-md text-center text-slate-500 hover:text-slate-800";
-                btnA.className = "py-1.5 rounded-md text-center bg-white text-rose-600 shadow-sm";
-                formT.classList.add('hidden');
-                formA.classList.remove('hidden');
-            }
-        }
-
-        // 제약조건 추가 함수
-        function addConstraint(type) {
-            const p1 = document.getElementById(`select-${type}-1`).value;
-            const p2 = document.getElementById(`select-${type}-2`).value;
-
-            if (!p1 || !p2) {
-                showModal("오류", "지정할 두 학생을 모두 선택해야 합니다.", "error");
-                return;
-            }
-            if (p1 === p2) {
-                showModal("오류", "동일한 학생을 지정할 수 없습니다.", "error");
-                return;
-            }
-
-            // 중복 조건 검사
-            const isDuplicate = constraints.some(c => 
-                (c.p1 === p1 && c.p2 === p2) || (c.p1 === p2 && c.p2 === p1)
+          try {
+            const result = await fetchWithRetry(
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`,
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: userQuery }] }],
+                  systemInstruction: { parts: [{ text: systemPrompt }] },
+                  generationConfig: {
+                    responseMimeType: "application/json"
+                  }
+                })
+              }
             );
 
-            if (isDuplicate) {
-                showModal("오류", "이미 등록된 조건입니다.", "error");
-                return;
+            const rawText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawText) {
+              throw new Error("AI로부터 올바른 응답 데이터를 전달받지 못했습니다.");
             }
 
-            // 추가
-            constraints.push({ type, p1, p2 });
+            const parsedData = JSON.parse(rawText);
+            this.aiGeneratedItinerary = parsedData;
+          } catch (err) {
+            console.error(err);
+            this.aiError = "AI 추천 일정을 불러오는 데 실패했습니다. 시스템 기본 추천 일정으로 대체 표시합니다. (네트워크나 API 권한 관련 일시적인 현상일 수 있습니다.)";
+          } finally {
+            this.isLoadingAI = false;
+          }
+        }
+      };
+    }
+  </script>
+
+  <!-- Alpine.js CDN (앱 스크립트 정의 이후에 로딩 및 지연 실행) -->
+  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased" x-data="travelPlanner()">
+
+  <!-- 상단 네비게이션 헤더 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex justify-between items-center">
+      <div class="flex items-center space-x-3">
+        <span class="text-3xl">🇯🇵</span>
+        <div>
+          <h1 class="text-xl font-black tracking-tight text-rose-500 flex items-center gap-1.5">
+            JAPAN TRAVEL SIMULATOR
+          </h1>
+          <p class="text-xs text-slate-400 font-medium">실시간 AI 기반 일본 여행 커스텀 일정 & 예산 설계기</p>
+        </div>
+      </div>
+      <div class="bg-rose-50 text-rose-600 text-xs px-3 py-1.5 rounded-full font-bold border border-rose-100 flex items-center gap-1">
+        <!-- Sparkles Icon -->
+        <svg class="w-3.5 h-3.5 animate-pulse text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+        </svg>
+        2026 트렌드 반영 완료
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <main class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      
+      <!-- 왼쪽 컬럼: 여행 설정 패널 (12분할 중 5) -->
+      <section class="lg:col-span-5 space-y-6">
+        
+        <!-- 1단계: 도시 선택 -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+          <h2 class="text-md font-bold mb-4 text-slate-900 flex items-center gap-2">
+            <span class="flex items-center justify-center w-6 h-6 rounded-full bg-rose-100 text-rose-600 text-xs font-black">1</span>
+            어디로 떠나시겠어요?
+          </h2>
+          <div class="grid grid-cols-2 gap-3">
+            <template x-for="city in cities" :key="city.id">
+              <button
+                @click="selectedCity = city.id; updateBudgetValues()"
+                :class="selectedCity === city.id ? 'border-rose-500 bg-rose-50/40 ring-1 ring-rose-500' : 'border-slate-200 hover:bg-slate-50'"
+                class="flex flex-col items-start p-3 rounded-xl border text-left transition-all"
+              >
+                <span class="text-2xl mb-1.5" x-text="city.img"></span>
+                <span class="text-sm font-bold text-slate-900" x-text="city.name.split(' ')[0]"></span>
+                <span class="text-xs text-slate-400 line-clamp-1 mt-0.5" x-text="city.desc"></span>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <!-- 2단계: 기간 및 정보 세팅 -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 space-y-5">
+          <h2 class="text-md font-bold text-slate-900 flex items-center gap-2">
+            <span class="flex items-center justify-center w-6 h-6 rounded-full bg-rose-100 text-rose-600 text-xs font-black">2</span>
+            세부 여행 방식 설정
+          </h2>
+
+          <!-- 여행 기간 슬라이더 -->
+          <div class="space-y-2">
+            <div class="flex justify-between items-center">
+              <label class="text-xs font-bold text-slate-500 flex items-center gap-1">
+                <!-- Calendar Icon -->
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                여행 기간 (일수)
+              </label>
+              <span class="text-sm font-extrabold text-rose-500" x-text="`${duration}일 (${duration - 1}박 ${duration}일)`"></span>
+            </div>
+            <input
+              type="range"
+              min="2"
+              max="10"
+              x-model.number="duration"
+              class="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-rose-500"
+            />
+            <div class="flex justify-between text-xs text-slate-400 px-1">
+              <span>2일</span>
+              <span>4일 (추천)</span>
+              <span>7일</span>
+              <span>10일</span>
+            </div>
+          </div>
+
+          <!-- 여행 테마 -->
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-500 block">선호 테마</label>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2">
+              <template x-for="theme in themes" :key="theme.id">
+                <button
+                  @click="selectedTheme = theme.id; updateBudgetValues()"
+                  :class="selectedTheme === theme.id ? 'border-slate-800 bg-slate-900 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'"
+                  class="flex items-center gap-2 p-2.5 rounded-lg border text-left text-xs transition-all"
+                >
+                  <span x-text="theme.icon"></span>
+                  <span class="font-semibold" x-text="theme.name"></span>
+                </button>
+              </template>
+            </div>
+          </div>
+
+          <!-- 동행자 -->
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-500 block">누구와 함께 가나요?</label>
+            <div class="grid grid-cols-4 gap-1.5">
+              <template x-for="companion in companions" :key="companion.id">
+                <button
+                  @click="selectedCompanion = companion.id"
+                  :class="selectedCompanion === companion.id ? 'border-rose-500 bg-rose-50 text-rose-600 font-bold' : 'border-slate-200 text-slate-600 hover:bg-slate-50'"
+                  class="flex flex-col items-center justify-center py-2.5 px-1 rounded-lg border text-center transition-all"
+                >
+                  <span class="text-lg mb-1" x-text="companion.icon"></span>
+                  <span class="text-[10px] sm:text-xs leading-tight" x-text="companion.name"></span>
+                </button>
+              </template>
+            </div>
+          </div>
+
+          <!-- 예산 레벨 -->
+          <div class="space-y-2">
+            <label class="text-xs font-bold text-slate-500 block">예산 등급</label>
+            <div class="space-y-2">
+              <template x-for="budget in budgetLevels" :key="budget.id">
+                <button
+                  @click="selectedBudget = budget.id; updateBudgetValues()"
+                  :class="selectedBudget === budget.id ? 'border-rose-500 bg-rose-50/30' : 'border-slate-200 hover:bg-slate-50'"
+                  class="w-full flex items-center justify-between p-2.5 rounded-lg border text-left transition-all"
+                >
+                  <div class="flex items-center gap-2">
+                    <span class="text-lg" x-text="budget.icon"></span>
+                    <div>
+                      <p :class="selectedBudget === budget.id ? 'text-rose-600' : 'text-slate-800'" class="text-xs font-bold" x-text="budget.name"></p>
+                      <p class="text-[10px] text-slate-400" x-text="budget.desc"></p>
+                    </div>
+                  </div>
+                  <span x-show="selectedBudget === budget.id" class="text-xs text-rose-500 font-black">✓</span>
+                </button>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- 실시간 세부 예산 계산서 가계부 -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-md font-bold text-slate-900 flex items-center gap-2">
+              <span class="flex items-center justify-center w-6 h-6 rounded-full bg-rose-100 text-rose-600 text-xs font-black">3</span>
+              예산 상세 시뮬레이션
+            </h2>
+            <button 
+              @click="resetBudget()" 
+              class="text-xs text-slate-400 hover:text-slate-600 flex items-center gap-0.5"
+              title="표준 값으로 초기화"
+            >
+              <!-- Rotate Icon -->
+              <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 15.118L22 17"/>
+              </svg>
+              초기화
+            </button>
+          </div>
+
+          <!-- 실시간 가계부 세부 조정 -->
+          <div class="space-y-3.5 mb-6">
+            <!-- 왕복 항공비 -->
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-slate-500 flex items-center gap-1.5">
+                <!-- Flight Icon -->
+                <svg class="w-3.5 h-3.5 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                </svg>
+                왕복 항공비
+              </span>
+              <div class="flex items-center gap-1">
+                <input 
+                  type="number" 
+                  x-model.number="flightCost" 
+                  class="w-24 px-1.5 py-0.5 bg-slate-50 border border-slate-200 rounded text-right font-mono font-semibold"
+                />
+                <span class="text-xs text-slate-400">원</span>
+              </div>
+            </div>
+
+            <!-- 1박 숙박료 -->
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-slate-500 flex items-center gap-1.5">
+                <!-- Hotel Icon -->
+                <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                </svg>
+                숙박비 
+                <span class="text-[10px] text-slate-400" x-text="`(${duration - 1}박)`"></span>
+              </span>
+              <div class="flex items-center gap-1">
+                <span class="text-[10px] text-slate-400">1박당</span>
+                <input 
+                  type="number" 
+                  x-model.number="hotelCostPerNight" 
+                  class="w-20 px-1.5 py-0.5 bg-slate-50 border border-slate-200 rounded text-right font-mono font-semibold"
+                />
+                <span class="text-xs text-slate-400">원</span>
+              </div>
+            </div>
+
+            <!-- 1일 평균 식비 -->
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-slate-500 flex items-center gap-1.5">
+                <!-- Utensils Icon -->
+                <svg class="w-3.5 h-3.5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+                식비 
+                <span class="text-[10px] text-slate-400" x-text="`(${duration}일)`"></span>
+              </span>
+              <div class="flex items-center gap-1">
+                <span class="text-[10px] text-slate-400">하루</span>
+                <input 
+                  type="number" 
+                  x-model.number="foodCostPerDay" 
+                  class="w-20 px-1.5 py-0.5 bg-slate-50 border border-slate-200 rounded text-right font-mono font-semibold"
+                />
+                <span class="text-xs text-slate-400">원</span>
+              </div>
+            </div>
+
+            <!-- 교통비 -->
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-slate-500 flex items-center gap-1.5">
+                <!-- Train Icon -->
+                <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h8a1 1 0 001-1zM13 16h8m-8-3h8M13 9h8M3 21h18"/>
+                </svg>
+                현지 교통비
+              </span>
+              <div class="flex items-center gap-1">
+                <input 
+                  type="number" 
+                  x-model.number="transportCost" 
+                  class="w-24 px-1.5 py-0.5 bg-slate-50 border border-slate-200 rounded text-right font-mono font-semibold"
+                />
+                <span class="text-xs text-slate-400">원</span>
+              </div>
+            </div>
+
+            <!-- 관광/액티비티 -->
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-slate-500 flex items-center gap-1.5">
+                <!-- Compass Icon -->
+                <svg class="w-3.5 h-3.5 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 009 11m0 0V9m0 0a9 9 0 0118 0v1.5c0 .415-.223.793-.578 1l-1.332.793a1 1 0 00-.422.828v1.884a1 1 0 01-1 1H15m-3-11v.01"/>
+                </svg>
+                액티비티/입장료
+              </span>
+              <div class="flex items-center gap-1">
+                <input 
+                  type="number" 
+                  x-model.number="activityCost" 
+                  class="w-24 px-1.5 py-0.5 bg-slate-50 border border-slate-200 rounded text-right font-mono font-semibold"
+                />
+                <span class="text-xs text-slate-400">원</span>
+              </div>
+            </div>
+
+            <!-- 쇼핑 및 예비비 -->
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-slate-500 flex items-center gap-1.5">
+                <!-- ShoppingBag Icon -->
+                <svg class="w-3.5 h-3.5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+                </svg>
+                쇼핑 & 비상금
+              </span>
+              <div class="flex items-center gap-1">
+                <input 
+                  type="number" 
+                  x-model.number="shoppingCost" 
+                  class="w-24 px-1.5 py-0.5 bg-slate-50 border border-slate-200 rounded text-right font-mono font-semibold"
+                />
+                <span class="text-xs text-slate-400">원</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 총합 표시 카드 -->
+          <div class="bg-rose-50/50 rounded-xl p-4 border border-rose-100 flex justify-between items-center">
+            <div>
+              <p class="text-[10px] text-slate-400 font-extrabold uppercase tracking-wide">ESTIMATED BUDGET</p>
+              <p class="text-lg font-black text-rose-600">총 예상 여행 경비</p>
+            </div>
+            <div class="text-right">
+              <span class="text-xl font-black text-rose-600 font-mono" x-text="totalCost().toLocaleString()"></span>
+              <span class="text-xs text-rose-500 ml-0.5">원</span>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- 오른쪽 컬럼: 여행 일정 및 가이드 (12분할 중 7) -->
+      <section class="lg:col-span-7 space-y-6">
+
+        <!-- 일정표 메인 파트 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+          <div class="p-6 border-b border-slate-100 bg-gradient-to-r from-rose-500/5 to-transparent flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <!-- MapPin Icon -->
+                <svg class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+                <span x-text="`${cities.find(c => c.id === selectedCity)?.name} 시뮬레이션 일정표`"></span>
+              </h2>
+              <p class="text-xs text-slate-400">설정한 테마와 조건에 가장 잘 맞는 일정 시나리오입니다.</p>
+            </div>
             
-            // 입력 폼 초기화
-            document.getElementById(`select-${type}-1`).value = "";
-            document.getElementById(`select-${type}-2`).value = "";
+            <!-- AI 맞춤 일정 생성 버튼 -->
+            <button
+              @click="generateAIItinerary()"
+              :disabled="isLoadingAI"
+              class="bg-slate-900 text-white font-semibold text-xs px-4 py-2.5 rounded-xl hover:bg-slate-800 transition-all flex items-center gap-2 shadow-sm disabled:opacity-50"
+            >
+              <!-- Sparkles Icon -->
+              <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+              </svg>
+              <span x-text="isLoadingAI ? 'AI 가이드가 기획 중...' : '실시간 AI 추천 받기'"></span>
+            </button>
+          </div>
 
-            renderConstraintsUI();
-        }
+          <!-- AI 일정 로딩 상태 -->
+          <div x-show="isLoadingAI" class="p-12 text-center flex flex-col items-center justify-center space-y-3" style="display: none;">
+            <div class="relative flex items-center justify-center">
+              <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-rose-500"></div>
+              <!-- Sparkles Icon inside loading -->
+              <svg class="absolute text-amber-400 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+              </svg>
+            </div>
+            <p class="text-sm font-bold text-slate-700">Gemini AI가 가장 핫한 최신 일정을 구성하고 있습니다...</p>
+            <p class="text-xs text-slate-400">현지 물가, 최단 동선, 추천 메뉴를 반영하고 있어요.</p>
+          </div>
 
-        // 제약조건 삭제
-        function removeConstraint(index) {
-            constraints.splice(index, 1);
-            renderConstraintsUI();
-        }
+          <!-- AI 에러 발생 시 안내 -->
+          <div x-show="!isLoadingAI && aiError" class="m-6 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2.5" style="display: none;">
+            <!-- AlertCircle Icon -->
+            <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+            </svg>
+            <div class="text-xs text-amber-800">
+              <p class="font-bold mb-1">안내</p>
+              <p x-text="aiError"></p>
+            </div>
+          </div>
 
-        // 시뮬레이션 방식 변경 (순수 무작위 vs 이전 위치 보존)
-        function setSimMode(mode) {
-            simMode = mode;
-            const btnRand = document.getElementById('btn-mode-random');
-            const btnKeep = document.getElementById('btn-mode-keep');
+          <!-- 일자별 리스트 뷰 -->
+          <div x-show="!isLoadingAI" class="p-6 space-y-6">
+            
+            <!-- AI 결과물이 있을 경우 출력 -->
+            <template x-if="aiGeneratedItinerary">
+              <div class="space-y-6">
+                <div class="bg-rose-50/20 border border-rose-100 p-4 rounded-xl">
+                  <span class="text-[10px] font-extrabold text-rose-500 block uppercase tracking-wide">AI 맞춤 리포트</span>
+                  <h3 class="text-sm font-bold text-slate-900 mt-0.5" x-text="aiGeneratedItinerary.title"></h3>
+                  <p class="text-xs text-slate-600 mt-1.5 leading-relaxed" x-text="aiGeneratedItinerary.intro"></p>
+                </div>
 
-            if (mode === 'random') {
-                btnRand.className = "px-3 py-1.5 rounded-md bg-white text-slate-800 shadow-sm font-bold";
-                btnKeep.className = "px-3 py-1.5 rounded-md text-slate-500 hover:text-slate-800";
-            } else {
-                btnKeep.className = "px-3 py-1.5 rounded-md bg-white text-slate-800 shadow-sm font-bold";
-                btnRand.className = "px-3 py-1.5 rounded-md text-slate-500 hover:text-slate-800";
-            }
-        }
+                <div class="relative border-l-2 border-slate-100 pl-6 ml-3 space-y-8">
+                  <template x-for="(dayPlan, index) in aiGeneratedItinerary.itinerary" :key="index">
+                    <div class="relative">
+                      <!-- 타임라인 노드 장식 -->
+                      <span class="absolute -left-9 top-0.5 flex items-center justify-center w-6 h-6 rounded-full bg-rose-500 text-white text-xs font-bold font-mono" x-text="dayPlan.day"></span>
 
+                      <div class="bg-slate-50/50 rounded-xl p-4 border border-slate-100 space-y-3">
+                        <h4 class="text-sm font-bold text-slate-800" x-text="dayPlan.title"></h4>
+                        <ul class="space-y-1.5">
+                          <template x-for="(spot, sIdx) in dayPlan.spots" :key="sIdx">
+                            <li class="text-xs text-slate-600 flex items-center gap-2">
+                              <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
+                              <span x-text="spot"></span>
+                            </li>
+                          </template>
+                        </ul>
+                        <template x-if="dayPlan.tip">
+                          <div class="text-[11px] bg-white text-slate-500 p-2.5 rounded-lg border border-slate-100 leading-relaxed flex gap-1.5">
+                            <!-- Info Icon -->
+                            <svg class="w-4.5 h-4.5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            <span x-text="dayPlan.tip"></span>
+                          </div>
+                        </template>
+                      </div>
+                    </div>
+                  </template>
+                </div>
 
-        // --- 드래그 앤 드롭 구현부 ---
-        function handleDragStart(e) {
-            currentDragStudentId = this.dataset.studentId;
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', currentDragStudentId);
-            this.classList.add('opacity-40');
-        }
+                <!-- AI가 주는 추가적인 로컬 팁 -->
+                <template x-if="aiGeneratedItinerary.localTips">
+                  <div class="bg-slate-950 text-slate-100 p-4 rounded-xl space-y-2">
+                    <p class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                      <!-- Sparkles Icon -->
+                      <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+                      </svg>
+                      현지 활용 고수 가이드라인
+                    </p>
+                    <ul class="space-y-1">
+                      <template x-for="(tip, tIdx) in aiGeneratedItinerary.localTips" :key="tIdx">
+                        <li class="text-[11px] text-slate-300 flex items-start gap-1.5 leading-relaxed">
+                          <span class="text-amber-400 mt-0.5">•</span>
+                          <span x-text="tip"></span>
+                        </li>
+                      </template>
+                    </ul>
+                  </div>
+                </template>
+              </div>
+            </template>
 
-        // 드래그 대상이 드롭 영역 위에 있을 때
-        function handleDragOver(e) {
-            if (e.preventDefault) e.preventDefault();
-            this.classList.add('drag-over');
-            return false;
-        }
+            <!-- AI 결과물이 없을 때 기본 정적 템플릿(Fallback) 일정 리스트 -->
+            <template x-if="!aiGeneratedItinerary">
+              <div class="space-y-6">
+                <div class="bg-slate-50 border border-slate-200/50 p-4 rounded-xl text-center">
+                  <p class="text-xs text-slate-600 font-medium">
+                    원하는 도시와 테마를 정한 후, 우측 상단의 <strong class="text-rose-500 font-bold">‘실시간 AI 추천 받기’</strong>를 눌러 최신 정보가 가득한 커스텀 가이드 일정을 받아보세요!
+                  </p>
+                </div>
 
-        // 드래그 대상이 드롭 영역을 벗어날 때
-        function handleDragLeave() {
-            this.classList.remove('drag-over');
-        }
+                <div class="relative border-l-2 border-slate-100 pl-6 ml-3 space-y-8">
+                  <template x-for="dayPlan in (staticItineraries[selectedCity] || staticItineraries.tokyo).slice(0, duration)" :key="dayPlan.day">
+                    <div class="relative">
+                      <span class="absolute -left-9 top-0.5 flex items-center justify-center w-6 h-6 rounded-full bg-slate-200 text-slate-600 text-xs font-bold font-mono" x-text="dayPlan.day"></span>
 
-        // 드롭 완료시
-        function handleDrop(e) {
-            e.preventDefault();
-            this.classList.remove('drag-over');
+                      <div class="bg-slate-50/50 rounded-xl p-4 border border-slate-100 space-y-2.5">
+                        <h4 class="text-sm font-bold text-slate-800" x-text="dayPlan.title"></h4>
+                        <ul class="space-y-1.5">
+                          <template x-for="(spot, sIdx) in dayPlan.spots" :key="sIdx">
+                            <li class="text-xs text-slate-600 flex items-center gap-2">
+                              <span class="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0"></span>
+                              <span x-text="spot"></span>
+                            </li>
+                          </template>
+                        </ul>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
 
-            const sourceId = e.dataTransfer.getData('text/plain');
-            const destRow = parseInt(this.dataset.row);
-            const destCol = parseInt(this.dataset.col);
-            const destStudentId = this.dataset.studentId; // undefined 면 빈 자리
+          </div>
+        </div>
 
-            if (!sourceId) return;
+        <!-- 체크리스트 및 준비물 섹션 -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+          <div class="flex justify-between items-center mb-4">
+            <div>
+              <h2 class="text-md font-bold text-slate-900 flex items-center gap-2">
+                <!-- CheckSquare Icon -->
+                <svg class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                </svg>
+                일본 여행 체크리스트
+              </h2>
+              <p class="text-xs text-slate-400">여권 만료일부터 환전 상태까지 실시간 체크해 보세요.</p>
+            </div>
+            <span class="bg-rose-50 text-rose-500 text-[10px] font-extrabold px-2.5 py-1 rounded-full" x-text="`완료 ${checklist.filter(item => item.checked).length} / ${checklist.length}`"></span>
+          </div>
 
-            const sourceStudent = students.find(s => s.id === sourceId);
-            if (!sourceStudent) return;
+          <!-- 신규 아이템 추가 -->
+          <form @submit.prevent="addCheckItem()" class="flex gap-2 mb-4">
+            <input
+              type="text"
+              x-model="newCheckItem"
+              placeholder="추가할 나만의 준비물을 입력하세요 (예: 유니버셜 입장권)"
+              class="flex-1 bg-slate-50 text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-1 focus:ring-rose-500"
+            />
+            <button
+              type="submit"
+              class="bg-slate-950 text-white font-bold text-xs px-4 rounded-xl hover:bg-slate-800 transition-all flex items-center gap-1 shrink-0"
+            >
+              <!-- Plus Icon -->
+              <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+              </svg>
+              추가
+            </button>
+          </form>
 
-            // 만약 출발지나 목적지 중 고정석(Pin)이 존재한다면, 스왑 시 고정석 해제 안내 또는 룰 고침
-            if (sourceStudent.isFixed || (destStudentId && students.find(s => s.id === destStudentId).isFixed)) {
-                if(!confirm("고정석(핀)으로 등록된 자리가 포함되어 있습니다. 이동 시 고정 상태가 해제됩니다. 진행할까요?")) {
-                    return;
-                }
-            }
-
-            const originRow = sourceStudent.currentRow;
-            const originCol = sourceStudent.currentCol;
-
-            if (destStudentId) {
-                // 학생 간 자리 바꾸기 (Swap)
-                const destStudent = students.find(s => s.id === destStudentId);
+          <!-- 리스트 출력 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <template x-for="item in checklist" :key="item.id">
+              <div
+                @click="toggleCheck(item.id)"
+                :class="item.checked ? 'bg-slate-50/80 border-slate-200 line-through text-slate-400' : 'bg-white border-slate-100 text-slate-700 hover:border-slate-200'"
+                class="flex items-center justify-between p-3 rounded-xl border text-xs cursor-pointer transition-all"
+              >
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <template x-if="item.checked">
+                    <!-- Check Circle Icon -->
+                    <svg class="w-4 h-4 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                  </template>
+                  <template x-if="!item.checked">
+                    <div class="w-4 h-4 rounded-full border border-slate-300 shrink-0"></div>
+                  </template>
+                  <span class="truncate" x-text="item.text"></span>
+                </div>
                 
-                sourceStudent.currentRow = destRow;
-                sourceStudent.currentCol = destCol;
-                sourceStudent.isFixed = false;
-                sourceStudent.fixedRow = null;
-                sourceStudent.fixedCol = null;
+                <button
+                  @click.stop="removeCheckItem(item.id)"
+                  class="text-slate-300 hover:text-rose-500 p-1 rounded transition-all"
+                  title="지우기"
+                >
+                  <!-- Trash Icon -->
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+            </template>
+          </div>
+        </div>
 
-                destStudent.currentRow = originRow;
-                destStudent.currentCol = originCol;
-                destStudent.isFixed = false;
-                destStudent.fixedRow = null;
-                destStudent.fixedCol = null;
-            } else {
-                // 빈 자리로 이동
-                sourceStudent.currentRow = destRow;
-                sourceStudent.currentCol = destCol;
-                sourceStudent.isFixed = false;
-                sourceStudent.fixedRow = null;
-                sourceStudent.fixedCol = null;
-            }
+        <!-- 일본 여행 실용 상식 & 가이드 탭 -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+          <h2 class="text-md font-bold text-slate-900 flex items-center gap-2 mb-4">
+            <!-- BookOpen Icon -->
+            <svg class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+            </svg>
+            일본 여행 초심자 실전 가이드 팁
+          </h2>
 
-            renderStudentsUI();
-            renderSeatingGrid();
-        }
+          <!-- 내부 탭 메뉴 -->
+          <div class="flex border-b border-slate-100 gap-4 text-xs mb-4">
+            <template x-for="tab in [{ id: 'traffic', label: '교통 수단' }, { id: 'etiquette', label: '현지 에티켓' }, { id: 'japanese', label: '필수 일본어 회화' }]" :key="tab.id">
+              <button
+                @click="infoTab = tab.id"
+                :class="infoTab === tab.id ? 'text-rose-500' : 'text-slate-400 hover:text-slate-600'"
+                class="pb-2.5 font-bold transition-all relative"
+                x-text="tab.label"
+              >
+                <!-- Active Underline -->
+                <span x-show="infoTab === tab.id" class="absolute bottom-0 left-0 right-0 h-0.5 bg-rose-500 rounded-full"></span>
+              </button>
+            </template>
+          </div>
 
-        // 드래그 종료시
-        function handleDragEnd() {
-            this.classList.remove('opacity-40');
-            const cells = document.querySelectorAll('#seating-grid > div');
-            cells.forEach(cell => cell.classList.remove('drag-over'));
-        }
+          <!-- 탭 콘텐츠 -->
+          <!-- 교통수단 탭 -->
+          <div x-show="infoTab === 'traffic'" class="space-y-3 text-xs leading-relaxed text-slate-600">
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-150">
+              <p class="font-bold text-slate-800 mb-1">IC 교통카드 (스이카, 파스모 등)</p>
+              <p>우리나라의 티머니와 같습니다. 도쿄, 오사카, 후쿠오카 등 대도시에서 지하철, 편의점 결제에 모두 연계 호환됩니다. 스마트폰 지갑 앱(Apple Pay)에서도 바로 발급 가능합니다.</p>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-150">
+              <p class="font-bold text-slate-800 mb-1">구글 지도(Google Maps)는 필수</p>
+              <p>일본 내에서는 네이버 지도가 작동하지 않습니다. 구글 지도를 이용하면 도보 길찾기뿐만 아니라 몇 번 승강장에서 타야 하는지, 기차 금액은 얼마인지 실시간으로 정밀 안내해 줍니다.</p>
+            </div>
+          </div>
 
+          <!-- 에티켓 탭 -->
+          <div x-show="infoTab === 'etiquette'" class="space-y-3 text-xs leading-relaxed text-slate-600" style="display: none;">
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-150">
+              <p class="font-bold text-slate-800 mb-1">식당 및 결제 매너</p>
+              <p>대부분의 소도시나 아날로그 매장에서는 현금 결제만 가능한 경우가 많습니다. 하루 1,000엔~3,000엔 수준은 지갑에 늘 현금을 소지하는 것이 좋습니다. 또한 식당 등에서 계산할 때는 돈을 트레이(쟁반) 위에 얹어 전달하는 예절이 있습니다.</p>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-150">
+              <p class="font-bold text-slate-800 mb-1">지하철/버스 매너</p>
+              <p>대중교통 내부에서는 소리 내어 통화를 하거나 시끄럽게 대화하는 행동을 철저하게 삼가야 합니다. 폰은 항상 진동 모드로 설정하는 배려가 일반적입니다.</p>
+            </div>
+          </div>
 
-        // --- 시뮬레이션 좌석 자동배치 엔진 (핵심 알고리즘) ---
+          <!-- 회화 탭 -->
+          <div x-show="infoTab === 'japanese'" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs" style="display: none;">
+            <template x-for="(phrase, idx) in [
+              { kor: '안녕하세요.', jpn: 'こんにちは', pron: '콘니치와' },
+              { kor: '얼마인가요?', jpn: 'いくらですか？', pron: '이쿠라데스카?' },
+              { kor: '이것으로 주세요.', jpn: 'これ、お願いします', pron: '코레, 오네가이시마스' },
+              { kor: '죄송합니다 / 실례합니다.', jpn: 'すみません', pron: '스미마센' },
+              { kor: '화장실은 어디인가요?', jpn: 'トイレは보고데스카？', pron: '토이레와 도코데스카?' },
+              { kor: '감사합니다.', jpn: 'ありがとうございます', pron: '아리가토-고자이마스' }
+            ]" :key="idx">
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                <div class="flex justify-between items-center mb-0.5">
+                  <span class="font-bold text-slate-800" x-text="phrase.kor"></span>
+                  <span class="text-[10px] text-slate-400 font-mono" x-text="phrase.jpn"></span>
+                </div>
+                <p class="text-rose-500 font-semibold" x-text="phrase.pron"></p>
+              </div>
+            </template>
+          </div>
+        </div>
 
-        // 스마트 배치 실행 트리거
-        function runSimulation() {
-            if (students.length === 0) {
-                showModal("배치 실패", "배치할 학생이 없습니다. 학생 이름을 먼저 등록해주세요.", "error");
-                return;
-            }
-            if (students.length > gridRows * gridCols) {
-                showModal("배치 실패", `학생 수(${students.length}명)가 교실 가용 좌석 수(${gridRows * gridCols}개)보다 많습니다. 세로/가로 크기를 넓혀주세요.`, "error");
-                return;
-            }
+        <!-- 나만의 커스텀 메모장 -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+          <h2 class="text-md font-bold text-slate-900 flex items-center gap-2 mb-2">
+            <!-- Briefcase Icon -->
+            <svg class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4.674 12h4.652a2 2 0 001.994-1.858L22 7H2L3.68 17.142A2 2 0 005.674 19h4.652M12 9v2m0 0v2m0-2h2m-2 0H10"/>
+            </svg>
+            나만의 추가 여행 메모장
+          </h2>
+          <p class="text-xs text-slate-400 mb-3">숙소 주소나 예약해 둔 기차 시간표 등을 가볍게 기록해 두세요.</p>
+          <textarea
+            x-model="customNotes"
+            placeholder="예시) 2일차 유니버셜 스튜디오 10시 입장 확정! 하카타-유후인 버스는 미리 온라인 예약 마침."
+            rows="3"
+            class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-1 focus:ring-rose-500 leading-relaxed text-slate-700"
+          ></textarea>
+        </div>
 
-            // 시뮬레이션 방식에 맞추어 돌리기
-            const success = intelligentAutoAssign();
-            
-            if (success) {
-                renderSeatingGrid();
-                
-                // 적용한 룰 성패 체크하여 결과 알림
-                let ruleSummary = `총 <strong>${students.length}명</strong>의 좌석 매칭이 깔끔하게 해결되었습니다!`;
-                if(constraints.length > 0) {
-                    ruleSummary += `<br><span class="text-xs text-indigo-600 mt-2 block">✓ 지정하신 선호/기피 조건 ${constraints.length}가지가 모두 반영되었습니다.</span>`;
-                }
-                showModal("좌석 배치 완료!", ruleSummary, "success");
-            } else {
-                // 완벽 일치가 무진장 어려울 때 부분 일치라도 랜더링하고 안내
-                renderSeatingGrid();
-                showModal("부분 배치 성공 (경고)", "설정된 복잡한 제약 조건(단짝/분리)을 완벽하게 동시 만족하는 자리가 나오지 않았습니다.<br><br>조건이 지나치게 상충하는지 확인해보시고, 불만족스러운 자리는 마우스 드래그를 이용해 미세 교환해 주세요.", "error");
-            }
-        }
+      </section>
 
-        // 지능형 조건 해 만족 알고리즘 (Heuristic Monte-Carlo + Local Search)
-        function intelligentAutoAssign() {
-            // 1단계: 임시 배치 맵 준비
-            const totalCells = gridRows * gridCols;
-            
-            // 시뮬레이션에 활용할 리스트 정리
-            let fixedStudents = students.filter(s => s.isFixed && s.fixedRow !== null && s.fixedCol !== null);
-            let flexibleStudents = students.filter(s => !s.isFixed);
+    </div>
+  </main>
 
-            // 몬테카를로 탐색 루프 (만족스런 맵을 찾을 때까지 수천 번 랜덤 시행)
-            const maxIterations = 2000;
-            let bestScore = -999999;
-            let bestLayout = null;
-
-            for (let iter = 0; iter < maxIterations; iter++) {
-                // 그리드 판 만들기
-                let grid = Array.from({ length: gridRows }, () => Array(gridCols).fill(null));
-
-                // 1) 고정석 학생 먼저 꽂아두기
-                let invalidFixedConfig = false;
-                fixedStudents.forEach(fs => {
-                    if (fs.fixedRow < gridRows && fs.fixedCol < gridCols) {
-                        grid[fs.fixedRow][fs.fixedCol] = fs;
-                    } else {
-                        invalidFixedConfig = true; // 범위를 벗어난 비정상 고정
-                    }
-                });
-
-                if (invalidFixedConfig) continue;
-
-                // 2) 가변 배치해야 할 학생들 셔플링
-                let pool = [...flexibleStudents];
-                // 셔플
-                for (let i = pool.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [pool[i], pool[j]] = [pool[j], pool[i]];
-                }
-
-                // 3) '이전 위치 보존' 모드일 때 가중치를 주기 위해 셔플 순서 살짝 조정 (가변성 최소화)
-                if (simMode === 'keep') {
-                    // 이전 위치가 유효하게 남아있는 학생들의 자리를 우선적으로 탐색해보도록 가이드
-                    // (이전 자리가 이미 비어있는 고정석과 부딪히지 않는지 확인 후 정렬 힌트 제공)
-                    pool.sort((a, b) => {
-                        const aHasSeat = (a.currentRow !== null && grid[a.currentRow][a.currentCol] === null);
-                        const bHasSeat = (b.currentRow !== null && grid[b.currentRow][b.currentCol] === null);
-                        if (aHasSeat && !bHasSeat) return -1;
-                        if (!aHasSeat && bHasSeat) return 1;
-                        return 0;
-                    });
-                }
-
-                // 4) 빈 좌석들 좌표 추출
-                let emptySlots = [];
-                for (let r = 0; r < gridRows; r++) {
-                    for (let c = 0; c < gridCols; c++) {
-                        if (grid[r][c] === null) {
-                            emptySlots.push({ r, c });
-                        }
-                    }
-                }
-
-                // 5) 배치하기
-                // 'keep' 모드일 때는 최대한 가변 학생들이 기존 좌표에 대입될 수 있게 선 조치
-                if (simMode === 'keep') {
-                    const stillFlexible = [];
-                    pool.forEach(student => {
-                        if (student.currentRow !== null && student.currentRow < gridRows && student.currentCol < gridCols && grid[student.currentRow][student.currentCol] === null) {
-                            grid[student.currentRow][student.currentCol] = student;
-                            // 채워진 빈 슬롯은 제외
-                            emptySlots = emptySlots.filter(slot => !(slot.r === student.currentRow && slot.c === student.currentCol));
-                        } else {
-                            stillFlexible.push(student);
-                        }
-                    });
-                    pool = stillFlexible;
-                }
-
-                // 남은 풀의 학생들을 남은 빈 자리에 일대일 매칭
-                for (let i = 0; i < pool.length; i++) {
-                    if (emptySlots[i]) {
-                        const { r, c } = emptySlots[i];
-                        grid[r][c] = pool[i];
-                    }
-                }
-
-                // 6) 완성된 임시 그리드 상태의 조건 충족 점수 계산
-                let score = 0;
-                let violatedCount = 0;
-
-                // 조건 검증
-                constraints.forEach(cons => {
-                    const isTogether = cons.type === 'together';
-                    
-                    // 해당 두 학생의 배치 좌표 찾기
-                    let pos1 = null, pos2 = null;
-                    for (let r = 0; r < gridRows; r++) {
-                        for (let c = 0; c < gridCols; c++) {
-                            if (grid[r][c] && grid[r][c].name === cons.p1) pos1 = { r, c };
-                            if (grid[r][c] && grid[r][c].name === cons.p2) pos2 = { r, c };
-                        }
-                    }
-
-                    // 두 사람 모두 배치되었다면 이웃 여부 검사
-                    if (pos1 && pos2) {
-                        const rDiff = Math.abs(pos1.r - pos2.r);
-                        const cDiff = Math.abs(pos1.c - pos2.c);
-                        
-                        // 통로 배치 상쇄 처리 (둘 사이에 통로가 있으면 붙어있지 않은 걸로 봄)
-                        let hasAisleBetween = false;
-                        if (rDiff === 0 && cDiff === 1) {
-                            const minCol = Math.min(pos1.c, pos2.c);
-                            if (aisles.has(minCol + 1)) {
-                                hasAisleBetween = true;
-                            }
-                        }
-
-                        if (isTogether) {
-                            // 필수 짝꿍 (가로 좌우 짝꿍으로 배정되었는가)
-                            if (rDiff === 0 && cDiff === 1 && !hasAisleBetween) {
-                                score += 100; // 보너스 왕창
-                            } else {
-                                score -= 50;  // 위반 패널티
-                                violatedCount++;
-                            }
-                        } else {
-                            // 절대 분리 (상하좌우 및 대각선 8방향 인접 금지)
-                            const isAdjacent = (rDiff <= 1 && cDiff <= 1) && !hasAisleBetween;
-                            if (isAdjacent) {
-                                score -= 150; // 강력 패널티
-                                violatedCount++;
-                            } else {
-                                score += 10;  // 무사히 떨어짐 가산
-                            }
-                        }
-                    }
-                });
-
-                // 만약 단 한 번도 조건을 해치지 않은 퍼펙트 레이아웃을 찾으면 조기 종료
-                if (violatedCount === 0) {
-                    applyLayoutToState(grid);
-                    return true;
-                }
-
-                // 더 나은 후보군 누적
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestLayout = grid;
-                }
-            }
-
-            // 루프 완료 시점까지 perfect layout 이 안 나왔다면 최적해(Best Layout)를 투사
-            if (bestLayout) {
-                applyLayoutToState(bestLayout);
-                return false; // 일부 조율 타협 알림용
-            }
-
-            return false;
-        }
-
-        // 찾아낸 가상 그리드를 실시간 메모리 데이터에 반영하는 가교 함수
-        function applyLayoutToState(tempGrid) {
-            // 일단 기존에 매치된 학생들 좌표 다 밀기
-            students.forEach(s => {
-                s.currentRow = null;
-                s.currentCol = null;
-            });
-
-            for (let r = 0; r < gridRows; r++) {
-                for (let c = 0; c < gridCols; c++) {
-                    if (tempGrid[r][c]) {
-                        const matched = students.find(s => s.id === tempGrid[r][c].id);
-                        if (matched) {
-                            matched.currentRow = r;
-                            matched.currentCol = c;
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+  <!-- 하단 푸터 -->
+  <footer class="bg-slate-900 text-slate-400 py-10 mt-16 border-t border-slate-800 text-xs">
+    <div class="max-w-7xl mx-auto px-4 text-center space-y-3">
+      <p class="font-extrabold text-slate-300">Japan Travel Custom Simulator</p>
+      <p class="text-[11px] text-slate-500 max-w-xl mx-auto leading-relaxed">
+        본 시뮬레이터는 일본 여행의 전반적인 동선과 예산 비율 산출을 원활히 돕도록 구현되었습니다. 실시간 AI 일정 추천은 최신 트렌드를 포함한 대량의 지식을 바탕으로 유용한 코스를 제안합니다. 실제 항공 및 숙박료는 시기 및 옵션에 따라 달라질 수 있습니다.
+      </p>
+      <p class="text-[10px] text-slate-600">© 2026 Japan Planner. Powered by Gemini Flash Preview.</p>
+    </div>
+  </footer>
 </body>
 </html>
